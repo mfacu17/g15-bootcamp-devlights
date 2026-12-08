@@ -1,0 +1,5 @@
+# Local data layers (raw, bronze, silver)
+data/
+
+# Environment variables and secrets
+.env
