@@ -60,7 +60,7 @@ La capa ETL procesa las 9 tablas relacionales (`brands`, `categories`, `customer
 ### 1. Clonar el repositorio y configurar variables de entorno
 
 ```bash
-git clone [https://github.com/mfacu17/g15-bootcamp-devlights.git](https://github.com/mfacu17/g15-bootcamp-devlights.git)
+git clone https://github.com/mfacu17/g15-bootcamp-devlights.git
 cd g15-bootcamp-devlights
 cp .env.example .env
 ```
