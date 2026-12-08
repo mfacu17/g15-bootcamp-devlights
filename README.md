@@ -9,7 +9,7 @@ Proyecto Final del **Bootcamp de Data & Cloud**, que implementa una arquitectura
 ## Estructura del Proyecto
 
 ```text
-proyecto-bootcamp/
+g15-bootcamp-devlights/
 ├── data/                        # Capas locales del Data Lake (ignoradas por Git)
 │   ├── raw/                     # Archivos CSV originales (9 tablas)
 │   ├── bronze/                  # Archivos Parquet con anomalías controladas
@@ -49,38 +49,67 @@ La capa ETL procesa las 9 tablas relacionales (`brands`, `categories`, `customer
 ## Prerrequisitos
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (con Docker Compose v2).
-- Los 9 archivos CSV originales del dataset Bike Store (no versionados en Git por `.gitignore`).
+- Archivos CSV del dataset Bike Store (no versionados en Git por `.gitignore`):
+  - Si solo vas a levantar los contenedores de base de datos y BI, necesitás los 9 CSV ya limpios en `data/silver/`.
+  - Si vas a ejecutar el pipeline ETL completo desde cero, necesitás los 9 CSV crudos en `data/raw/`.
 
 ---
 
 ## Cómo Replicar el Entorno Localmente
 
-1. **Clonar el repositorio e ingresar a la carpeta del proyecto:**
+### 1. Clonar el repositorio y configurar variables de entorno
+
+```bash
+git clone [https://github.com/mfacu17/g15-bootcamp-devlights.git](https://github.com/mfacu17/g15-bootcamp-devlights.git)
+cd g15-bootcamp-devlights
+cp .env.example .env
+```
+
+Editá el archivo `.env` con tus credenciales locales (nunca subas `.env` al repositorio).
+
+---
+
+### 2. Levantar los servicios (PostgreSQL, pgAdmin y Metabase) — Sin ejecutar el ETL
+
+El servicio `spark-etl` está aislado bajo un perfil opcional (`etl`), por lo que el comando estándar levanta únicamente la base de datos y las herramientas visuales sin descargar ni compilar Spark:
+
+1. **Colocá los 9 CSV limpios dentro de `data/silver/`** (el volumen se monta automáticamente en PostgreSQL en `/data/silver`).
+2. **Iniciá los contenedores en segundo plano:**
    ```bash
-   git clone <URL_DEL_REPOSITORIO>
-   cd proyecto-bootcamp
+   docker compose up -d
+   ```
+3. **Verificá que los tres servicios estén activos (`Up` / `healthy`):**
+   ```bash
+   docker compose ps
    ```
 
-2. **Configurar las variables de entorno:**
-   Copiá `.env.example` a `.env` y completá tus credenciales locales (nunca subas `.env` al repositorio):
-   ```bash
-   cp .env.example .env
-   ```
+#### Accesos locales por defecto
+- **pgAdmin:** `http://localhost:8080` (ingresar con `PGADMIN_DEFAULT_EMAIL` y `PGADMIN_DEFAULT_PASSWORD` definidos en `.env`; al registrar el servidor usar `Host: postgres`, `Port: 5432`).
+- **Metabase:** `http://localhost:3000`
+- **PostgreSQL (cliente externo):** `localhost:5432`
 
-3. **Cargar el dataset crudo:**
-   Colocá los 9 archivos CSV originales dentro de `data/raw/` (`brands.csv`, `categories.csv`, `customers.csv`, `order_items.csv`, `orders.csv`, `products.csv`, `staffs.csv`, `stocks.csv`, `stores.csv`).
+Para detener los contenedores conservando los volúmenes de datos:
+```bash
+docker compose down
+```
 
-4. **Construir la imagen de PySpark ETL:**
+---
+
+### 3. (Opcional) Reejecutar el pipeline ETL desde `raw`
+
+Si necesitás regenerar las capas `bronze` y `silver` a partir de los 9 CSV crudos ubicados en `data/raw/` (`brands.csv`, `categories.csv`, `customers.csv`, `order_items.csv`, `orders.csv`, `products.csv`, `staffs.csv`, `stocks.csv`, `stores.csv`):
+
+1. **Construir la imagen de PySpark ETL (solo la primera vez):**
    ```bash
    docker compose --profile etl build spark-etl
    ```
 
-5. **Ejecutar la ingesta a capa Bronze:**
+2. **Ejecutar la ingesta a capa Bronze:**
    ```bash
    docker compose --profile etl run --rm spark-etl python etl/01_ingest_bronze.py
    ```
 
-6. **Ejecutar la limpieza a capa Silver y la validación automática de KPIs:**
+3. **Ejecutar la limpieza a capa Silver y la validación automática de KPIs:**
    ```bash
    docker compose --profile etl run --rm spark-etl python etl/02_clean_silver.py
    ```
