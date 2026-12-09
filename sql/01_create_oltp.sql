@@ -59,12 +59,13 @@ CREATE TABLE oltp.staffs (
 );
 
 CREATE TABLE oltp.products (
-    product_id   INT PRIMARY KEY,
-    product_name VARCHAR(255) NOT NULL,
-    brand_id     INT NOT NULL REFERENCES oltp.brands(brand_id),
-    category_id  INT NOT NULL REFERENCES oltp.categories(category_id),
-    model_year   SMALLINT NOT NULL,
-    list_price   NUMERIC(10, 2) NOT NULL
+    product_id        INT PRIMARY KEY,
+    product_full_name VARCHAR(255) NOT NULL,
+    model_name        VARCHAR(255) NOT NULL,
+    brand_id          INT NOT NULL REFERENCES oltp.brands(brand_id),
+    category_id       INT NOT NULL REFERENCES oltp.categories(category_id),
+    model_year        SMALLINT NOT NULL,
+    list_price        NUMERIC(10, 2) NOT NULL
 );
 
 -- ----------------------------------------------------------------------------
@@ -123,7 +124,7 @@ COPY oltp.staffs (staff_id, first_name, last_name, email, phone, active, store_i
 FROM '/data/silver/staffs.csv'
 WITH (FORMAT csv, HEADER true, NULL '');
 
-COPY oltp.products (product_id, product_name, brand_id, category_id, model_year, list_price)
+COPY oltp.products (product_id, product_full_name, model_name, brand_id, category_id, model_year, list_price)
 FROM '/data/silver/products.csv'
 WITH (FORMAT csv, HEADER true, NULL '');
 

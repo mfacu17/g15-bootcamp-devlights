@@ -69,11 +69,36 @@ def clean_dataframe(table, df):
         )
         df = df.withColumn(dc, F.date_format(parsed, "yyyy-MM-dd"))
 
-    # 5. Cast numeric columns to target schema types
+    # 5. Split product_name into product_full_name and analytical model_name
+    if table == "products":
+        df = (
+            df.withColumn("product_full_name", F.col("product_name"))
+            .withColumn(
+                "model_name",
+                F.trim(
+                    F.regexp_replace(
+                        F.col("product_full_name"),
+                        r"\s*-\s*\d{4}(?:/\d{4})*$",
+                        ""
+                    )
+                )
+            )
+            .select(
+                "product_id",
+                "product_full_name",
+                "model_name",
+                "brand_id",
+                "category_id",
+                "model_year",
+                "list_price"
+            )
+        )
+
+    # 6. Cast numeric columns to target schema types
     for col_name, dtype in SCHEMAS.get(table, {}).items():
         df = df.withColumn(col_name, F.col(col_name).cast(dtype))
 
-    # 6. Deduplicate after all text, date, and type normalizations
+    # 7. Deduplicate after all text, date, and type normalizations
     df = df.dropDuplicates()
 
     return df
@@ -86,6 +111,7 @@ def write_single_csv(df, target_csv_path):
         df.coalesce(1)
         .write.mode("overwrite")
         .option("header", True)
+        .option("escape", '"')
         .option("nullValue", "")
         .csv(tmp_dir)
     )
@@ -111,7 +137,12 @@ def main():
         out_csv = f"{SILVER_DIR}/{table}.csv"
         write_single_csv(silver_df, out_csv)
 
-        raw_df = spark.read.option("header", True).csv(f"{RAW_DIR}/{table}.csv")
+        raw_df = (
+            spark.read
+            .option("header", True)
+            .option("escape", '"')
+            .csv(f"{RAW_DIR}/{table}.csv")
+        )
         raw_count = raw_df.count()
         silver_count = silver_df.count()
         assert raw_count == silver_count, (
@@ -123,7 +154,9 @@ def main():
         )
 
     oi_silver = (
-        spark.read.option("header", True)
+        spark.read
+        .option("header", True)
+        .option("escape", '"')
         .option("inferSchema", True)
         .csv(f"{SILVER_DIR}/order_items.csv")
     )

@@ -80,7 +80,12 @@ def main():
     os.makedirs(BRONZE_DIR, exist_ok=True)
 
     for table in TABLES:
-        df = spark.read.option("header", True).csv(f"{RAW_DIR}/{table}.csv")
+        df = (
+            spark.read
+            .option("header", True)
+            .option("escape", '"')
+            .csv(f"{RAW_DIR}/{table}.csv")
+        )
 
         if table == "customers":
             df = add_whitespace_noise(df, ["first_name", "last_name", "city", "street"])
