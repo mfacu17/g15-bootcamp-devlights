@@ -18,6 +18,26 @@ services:
       timeout: 5s
       retries: 5
 
+  db-init:
+    image: postgres:16
+    profiles: ["init"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./sql:/sql:ro
+      - ./data/silver:/data/silver:ro
+    entrypoint: >
+      sh -c "
+        if [ ! -f /data/silver/brands.csv ]; then
+          echo '[DB-INIT] Faltan los CSV en ./data/silver/. Copialos y volvé a ejecutar.';
+          exit 1;
+        fi &&
+        psql -v ON_ERROR_STOP=1 -h postgres -U ${POSTGRES_USER} -d ${POSTGRES_DB} -f /sql/01_create_oltp.sql
+      "
+
   pgadmin:
     image: dpage/pgadmin4:latest
     restart: unless-stopped
