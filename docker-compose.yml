@@ -35,7 +35,11 @@ services:
           echo '[DB-INIT] Faltan los CSV en ./data/silver/. Copialos y volvé a ejecutar.';
           exit 1;
         fi &&
-        psql -v ON_ERROR_STOP=1 -h postgres -U ${POSTGRES_USER} -d ${POSTGRES_DB} -f /sql/01_create_oltp.sql
+        echo '[DB-INIT] Ejecutando 01_create_oltp.sql...' &&
+        psql -v ON_ERROR_STOP=1 -h postgres -U ${POSTGRES_USER} -d ${POSTGRES_DB} -f /sql/01_create_oltp.sql &&
+        echo '[DB-INIT] Ejecutando 02_create_dw.sql...' &&
+        psql -v ON_ERROR_STOP=1 -h postgres -U ${POSTGRES_USER} -d ${POSTGRES_DB} -f /sql/02_create_dw.sql &&
+        echo '[DB-INIT] Inicialización completa (oltp + dw).'
       "
 
   pgadmin:
