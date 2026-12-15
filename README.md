@@ -1,8 +1,8 @@
-# Bike Store — Trabajo Final
+# Bikelytics - Bike Store Data & y BI Pipeline
 
-Proyecto Final del **Bootcamp de Data & Cloud**, que implementa una arquitectura Medallion containerizada (`Raw` → `Bronze` → `Silver` → `Gold / Modelo Estrella`) sobre el dataset relacional **Bike Store**.
+Proyecto Final del **Bootcamp de Data & Cloud**, que implementa una arquitectura Medallion containerizada (`Raw` → `Bronze` → `Silver` → `Gold / Esquema Constelación`) sobre el dataset relacional **Bike Store**, con visualización interactiva en **Metabase** y despliegue en la nube sobre **AWS**.
 
-> **Estado actual:** La **Fase 1** (ETL containerizado en PySpark) y la **Fase 2A** (creación e ingesta automatizada del esquema transaccional `oltp` en PostgreSQL) están completas y validadas. El Modelo Estrella (`dw`), los tableros en Metabase y el despliegue en AWS (`S3` + `EC2`) se incorporarán en los próximos commits.
+> **Estado actual:** Completo y desplegado de punta a punta - Incluye el pipeline ETL en PySpark, la base transaccional, el Data Warehouse dimensional, el dashboard interactivo en Metabase y la arquitectura productiva en AWS (S3 + EC2 + Docker Compose).
 
 ---
 
@@ -10,21 +10,45 @@ Proyecto Final del **Bootcamp de Data & Cloud**, que implementa una arquitectura
 
 ```text
 g15-bootcamp-devlights/
-├── data/                        # Capas locales del Data Lake (ignoradas por Git)
-│   ├── raw/                     # Archivos CSV originales (9 tablas)
-│   ├── bronze/                  # Archivos Parquet con anomalías controladas
-│   └── silver/                  # Archivos CSV limpios, estandarizados y validados
+├── bi/
+│   └── metabase/
+│       ├── filters/                     # Queries auxiliares para filtros globales
+│       ├── tab1_resumen_ejecutivo/      # KPIs comerciales, evolución mensual y participación por sucursal
+│       ├── tab2_productos_y_precios/    # Rendimiento por categoría, marca, gama de precios y Top N productos
+│       ├── tab3_logistica_e_inventario/ # Valorización de stock, alertas de reposición, treemap y SLA de envíos
+│       └── tab4_clientes_y_vendedores/  # Top 10 clientes por LTV, adquisición mensual y desempeño comercial
+├── data/                                # Capas locales del Data Lake (ignoradas por Git)
+│   ├── raw/                             # Archivos CSV originales (9 tablas)
+│   ├── bronze/                          # Archivos Parquet con anomalías controladas
+│   └── silver/                          # Archivos CSV limpios, estandarizados y validados
 ├── etl/
-│   ├── 01_ingest_bronze.py      # Ingesta Raw CSV -> Bronze Parquet + inyección de ruido
-│   └── 02_clean_silver.py       # Limpieza Bronze Parquet -> Silver CSV + validación de KPIs
+│   ├── 01_ingest_bronze.py              # Ingesta Raw CSV -> Bronze Parquet + inyección de ruido
+│   └── 02_clean_silver.py               # Limpieza Bronze Parquet -> Silver CSV + validación de KPIs
 ├── sql/
-│   └── 01_create_oltp.sql       # Creación del esquema OLTP normalizado e ingesta desde Silver
-├── .env.example                 # Plantilla de variables de entorno
-├── .gitignore                   # Excluye data/ local y secretos (.env)
-├── docker-compose.yml           # Orquestación multi-servicio (Postgres, db-init, pgAdmin, Metabase, Spark)
-├── Dockerfile.etl               # Definición de imagen Docker con PySpark 3.5.3
+│   ├── 01_create_oltp.sql               # Creación del esquema OLTP normalizado e ingesta desde Silver
+│   └── 02_create_dw.sql                 # Creación y carga del Data Warehouse (esquema constelación dw)
+├── .env.example                         # Plantilla de variables de entorno
+├── .gitignore                           # Excluye data/ local y secretos (.env)
+├── docker-compose.yml                   # Orquestación multi-servicio (Postgres, db-init, pgAdmin, Metabase, Spark)
+├── Dockerfile.etl                       # Definición de imagen Docker con PySpark 3.5.3
 └── README.md
+
 ```
+
+---
+
+## Stack Tecnológico
+
+| Categoría | Herramienta / Servicio | Rol en el proyecto |
+| :--- | :--- | :--- |
+| **Nube (AWS)** | **Amazon EC2 y S3** | Infraestructura virtual para ejecutar los servicios de forma remota (EC2) y Data Lake para las capas Bronze y Silver (S3). |
+| **Contenedores** | **Docker & Docker Compose** | Contenerización y despliegue reproducible de PostgreSQL, pgAdmin, Metabase y PySpark tanto en local como en EC2. |
+| **Procesamiento (ETL)** | **Python y PySpark** | Ingesta, limpieza, validación y transformación de datos desde las fuentes originales. |
+| **Base de datos** | **PostgreSQL (y pgAdmin)** | Motor relacional para la base operativa (`oltp`) y el Data Warehouse analítico (`dw`), administrado mediante pgAdmin. |
+| **Visualización (BI)** | **Metabase** | Desarrollo del dashboard interactivo, filtros transversales y control de acceso por roles (RBAC). |
+| **Control de versiones** | **Git y GitHub** | Versionado de scripts (PySpark y SQL), trabajo colaborativo y documentación técnica. |
+
+---
 
 ---
 
@@ -52,6 +76,32 @@ Procesa las 9 tablas relacionales (`brands`, `categories`, `customers`, `order_i
 - Ingesta los CSV limpios desde `data/silver/` mediante `COPY` respetando el orden topológico de dependencias.
 - Ejecuta consultas finales de verificación de conteo por tabla y reconciliación de KPIs financieros.
 
+### Fase 2B: Data Warehouse — Capa Gold (`sql/02_create_dw.sql`)
+Construye el esquema analítico `dw` bajo un **esquema constelación (*Galaxy Schema*)** optimizado para consultas de BI:
+
+- **Tablas de hechos:**
+  - `fact_sales` *(transaccional)*: granularidad a nivel de ítem por pedido. Unifica cabecera y detalle (`orders` + `order_items`) y precalcula medidas comerciales (`gross_amount`, `discount_amount`, `net_amount`) y logísticas (`days_to_ship`, `delivery_delay_days`, `is_shipped_on_time`).
+  - `fact_inventory` *(snapshot)*: fotografía del stock actual por producto y sucursal (`quantity_on_hand` y `estimated_retail_value` a precio de lista).
+- **Dimensiones:**
+  - `dim_date`: implementada como *Role-Playing Dimension* (referenciada por `order_date_key`, `required_date_key` y `shipped_date_key`), incluyendo `month_label` para visualización ordenada en filtros.
+  - `dim_product` *(conformada)*: desnormaliza `brand_name` y `category_name` y se comparte entre `fact_sales` y `fact_inventory`.
+  - `dim_store` *(conformada)*: compartida entre `fact_sales` y `fact_inventory` para análisis comercial, logístico y de stock por sucursal.
+  - `dim_customer`: atributos descriptivos para análisis de cartera, adquisición y LTV.
+  - `dim_staff`: aplana la jerarquía organizacional incorporando `full_name` y `manager_name` sin necesidad de *auto-joins*.
+
+### Fase 3: Business Intelligence (`bi/metabase/`)
+El dashboard en **Metabase** sigue un enfoque **top-down** organizado en 4 pestañas temáticas, bajo reglas de negocio unificadas (exclusión de órdenes rechazadas `order_status <> 3` en métricas comerciales y órdenes despachadas en métricas de SLA):
+
+1. **Resumen ejecutivo:** KPIs globales (órdenes válidas, unidades vendidas, facturación bruta, ingreso neto y ticket promedio), evolución mensual y participación por sucursal.
+2. **Productos y precios:** análisis por categoría (combo ingresos vs. unidades), ranking por marca, rendimiento por gama de precio (*Económica*, *Media*, *Alta* y *Premium*) y tabla dinámica *Top N* modelos.
+3. **Logística e inventario:** valorización del stock, alertas interactivas de stock bajo con *drill-through* al detalle de artículos, *treemap* por categoría, días promedio de despacho y cumplimiento de SLA.
+4. **Clientes y vendedores:** *Top 10* clientes por LTV, adquisición mensual de nuevos clientes y desempeño del equipo comercial contrastando ingresos frente a descuentos promedio aplicados.
+
+Incluye barra de filtros transversales y control de acceso basado en roles (**RBAC**) con un grupo de solo lectura para usuarios consumidores.
+
+### Fase 4: Despliegue en la Nube (AWS)
+- **Amazon S3:** aloja el Data Lake con las capas `Bronze` y `Silver`.
+- **Amazon EC2:** instancia Linux donde se ejecutan mediante **Docker Compose** los contenedores de PostgreSQL (`oltp` + `dw`), PySpark ETL y Metabase, exponiendo el dashboard en el puerto `3000`.
 ---
 
 ## Prerrequisitos
