@@ -54,6 +54,8 @@ g15-bootcamp-devlights/
 
 ## Arquitectura del Pipeline
 
+<img width="1263" height="612" alt="arquitectura - bikelytics" src="https://github.com/user-attachments/assets/e84397e1-083e-42d8-8173-fe8e0d899058" />
+
 ### Fase 1: PySpark ETL (`etl/`)
 Procesa las 9 tablas relacionales (`brands`, `categories`, `customers`, `order_items`, `orders`, `products`, `staffs`, `stocks`, `stores`) dentro de un contenedor aislado de Docker:
 
