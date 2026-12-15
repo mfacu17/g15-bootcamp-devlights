@@ -18,7 +18,7 @@ CREATE SCHEMA dw;
 -- 2. Definición de tablas de dimensiones
 -- -----------------------------------------------------------------------------
 
--- Dimensión calendario (2016-01-01 a 2019-12-31)
+-- Dimensión calendario (2016-01-01 a 2018-12-31)
 CREATE TABLE dw.dim_date (
     date_key        INT         PRIMARY KEY, -- YYYYMMDD
     full_date       DATE        NOT NULL UNIQUE,
@@ -28,6 +28,7 @@ CREATE TABLE dw.dim_date (
     month           INT         NOT NULL,
     month_name      VARCHAR(15) NOT NULL,
     month_short     VARCHAR(3)  NOT NULL,
+    month_label     VARCHAR(20) NOT NULL,
     year_month      VARCHAR(7)  NOT NULL, -- YYYY-MM
     day_of_month    INT         NOT NULL,
     day_of_week     INT         NOT NULL, -- ISO 1 (Lunes) .. 7 (Domingo)
@@ -170,6 +171,7 @@ SELECT
     EXTRACT(MONTH FROM d)::INT              AS month,
     TRIM(TO_CHAR(d, 'Month'))               AS month_name,
     TO_CHAR(d, 'Mon')                       AS month_short,
+    TO_CHAR(d, 'MM') || ' - ' || TRIM(TO_CHAR(d, 'Month'))  AS month_label,
     TO_CHAR(d, 'YYYY-MM')                   AS year_month,
     EXTRACT(DAY FROM d)::INT                AS day_of_month,
     EXTRACT(ISODOW FROM d)::INT             AS day_of_week,
@@ -177,7 +179,7 @@ SELECT
     EXTRACT(ISODOW FROM d)::INT IN (6, 7)   AS is_weekend
 FROM generate_series(
     DATE '2016-01-01',
-    DATE '2019-12-31',
+    DATE '2018-12-31',
     INTERVAL '1 day'
 ) AS d;
 
